@@ -96,5 +96,6 @@
     const g=e.target.closest("[data-go]"); if(g&&typeof window.pickType==="function"){ window.pickType(g.dataset.go); pan.hidden=true; btn.hidden=false; } });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!pan.hidden){ pan.hidden=true; btn.hidden=false; } });
   btn.hidden=true; hello(); log.scrollTop=0; /* 처음부터 열린 상태 */
+  if(window.RFCHAT_START_CLOSED){ pan.hidden=true; btn.hidden=false; }
   window.RFCHAT={answer,render,ask};
 })();
