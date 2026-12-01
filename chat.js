@@ -72,18 +72,27 @@
   const pan=document.createElement("section"); pan.className="rfpan"; pan.id="rfPan"; pan.hidden=false; pan.setAttribute("aria-label","연구비 도우미");
   pan.innerHTML=`<div class="rfhd"><b>💬 연구비 도우미</b><button type="button" id="rfX" aria-label="닫기">✕</button></div>
     <div class="rflog" id="rfLog" aria-live="polite"></div>
-    <div class="rfnote">규정 요약 안내예요. 최종 판단은 담당자·연구관리팀이 해요. 질문은 어디에도 저장·전송되지 않아요.</div>
+    <div class="rfnote">규정 요약 안내예요. 최종 판단은 담당자·연구관리팀이 해요. 기본 답은 이 화면 안에서만 찾아요. [Claude에게 더 묻기]를 누를 때만 질문이 Claude(미국 Anthropic)로 가요.</div>
     <form class="rfin" id="rfForm"><input id="rfQ" placeholder="예) 회의비 서류 뭐 내요?" autocomplete="off" aria-label="질문"><button>묻기</button></form>`;
   document.body.appendChild(btn); document.body.appendChild(pan);
   const log=pan.querySelector("#rfLog"), qi=pan.querySelector("#rfQ");
   const say=(h,me)=>{ const d=document.createElement("div"); d.className="rfm"+(me?" me":""); d.innerHTML=h; log.appendChild(d); log.scrollTop=log.scrollHeight; };
   const STARTERS=["회의비 서류 뭐 내요?","글러브도 재료비로 되나요?","개인카드로 결제했어요","해외결제 금액이 달라요","500만원 넘는 물건은요?","국내출장 증빙은 언제까지?","학회 종신회비 되나요?","서류만 올려도 되나요?"];
   function hello(){ say(`안녕하세요! 연구비 쓰기 전·후에 궁금한 걸 물어보세요 🙂<br>되는지·안 되는지, 어떤 서류가 필요한지 알려 드리고 바로 요청 화면으로 안내해요.<div class="rfmore">${STARTERS.map(x=>`<button type="button" class="rfchip" data-ask="${esc(x)}">${esc(x)}</button>`).join("")}</div>`); }
-  function ask(q){ q=String(q||"").trim(); if(!q) return; say(esc(q),true); setTimeout(()=>say(render(q)),120); }
+  // (2026-12-01) Claude에게 더 묻기 — 누를 때만 질문과 찾은 안내 문단을 접수함 백엔드로 보내 Claude 답을 받음
+  const ctxOf=q=>{ const r=answer(q), L=[]; const add=c=>{ if(!c) return; if(c.k==="kb"){ const k=KB[c.i]; L.push(`${k.kw[0]} — ${k.v||""} ${k.a}${k.c?" (근거: "+k.c+")":""}`); } else { const e=c.t.e; L.push(`${e.name} 준비물: ${e.docs.join(" / ")} · 주의: ${e.tips.join(" / ")}`); } };
+    if(!r.miss) add(r.best); (r.more||[]).forEach(add); return L.slice(0,6); };
+  const aiBtn=q=>S.apiUrl?`<div class="rfmore"><button type="button" class="rfchip rfai" data-ai="${esc(q)}">🤖 Claude에게 더 묻기</button><div class="rfsrc">누르면 이 질문이 Claude(미국 Anthropic)로 가요. 이름·연락처·계좌·카드번호는 적지 마세요.</div></div>`:"";
+  async function askAI(q,el){ el.disabled=true; el.textContent="Claude가 답을 쓰는 중…";
+    try{ const r=await fetch(S.apiUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"ask",q,ctx:ctxOf(q)})}); const j=await r.json();
+      say(j.ok?`<div><b>🤖 Claude의 답</b><div style="white-space:pre-wrap;margin-top:4px">${esc(j.text)}</div><div class="rfsrc">AI가 정리한 답이라 틀릴 수 있어요. 최종 판단은 학과 연구비 담당 선생님이 해요.</div></div>`:`<div>${esc(j.error||"Claude 답을 받지 못했어요.")}</div>`);
+    }catch(e){ say("<div>Claude 답을 받지 못했어요. 잠시 뒤에 다시 해 주세요.</div>"); }
+    el.remove(); }
+  function ask(q){ q=String(q||"").trim(); if(!q) return; say(esc(q),true); setTimeout(()=>say(render(q)+aiBtn(q)),120); }
   btn.onclick=()=>{ pan.hidden=false; btn.hidden=true; if(!log.children.length) hello(); setTimeout(()=>qi.focus(),50); };
   pan.querySelector("#rfX").onclick=()=>{ pan.hidden=true; btn.hidden=false; btn.focus(); };
   pan.querySelector("#rfForm").onsubmit=e=>{ e.preventDefault(); ask(qi.value); qi.value=""; };
-  pan.addEventListener("click",e=>{ const c=e.target.closest("[data-ask]"); if(c){ ask(c.dataset.ask); return; }
+  pan.addEventListener("click",e=>{ const a=e.target.closest("[data-ai]"); if(a){ askAI(a.dataset.ai,a); return; } const c=e.target.closest("[data-ask]"); if(c){ ask(c.dataset.ask); return; }
     const g=e.target.closest("[data-go]"); if(g&&typeof window.pickType==="function"){ window.pickType(g.dataset.go); pan.hidden=true; btn.hidden=false; } });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!pan.hidden){ pan.hidden=true; btn.hidden=false; } });
   btn.hidden=true; hello(); log.scrollTop=0; /* 처음부터 열린 상태 */
